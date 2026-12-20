@@ -1,0 +1,528 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#171812" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23171812'/%3E%3Ctext x='32' y='44' text-anchor='middle' font-family='Arial' font-size='38' font-weight='700' fill='%23ff4d00'%3E%3D%3C/text%3E%3C/svg%3E" />
+    <title>Scientific Calculator</title>
+    <style>
+      :root {
+        --page: #e8e3d8;
+        --paper: #f6f2e8;
+        --ink: #171812;
+        --muted: #777363;
+        --line: #d4cdbc;
+        --calc: #171812;
+        --display: #1f201a;
+        --num: #2b2c25;
+        --func: #23241e;
+        --op: #3a3b32;
+        --key-text: #f1efe6;
+        --key-dim: #c9c5b4;
+        --accent: #ff4d00;
+        --danger: #ff6b4a;
+      }
+
+      * { box-sizing: border-box; }
+
+      html, body { min-height: 100%; }
+
+      body {
+        margin: 0;
+        background:
+          radial-gradient(circle at 15% 15%, rgba(255,255,255,.5), transparent 28rem),
+          var(--page);
+        color: var(--ink);
+        font-family: "Space Grotesk", system-ui, sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      button, input { font: inherit; }
+
+      button {
+        border: 0;
+        cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+      }
+
+      button:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+
+      .shell {
+        min-height: 100dvh;
+        display: grid;
+        place-items: center;
+        padding: 22px;
+      }
+
+      .workspace {
+        width: min(1180px, 100%);
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 320px;
+        gap: 20px;
+      }
+
+      .card {
+        background: var(--paper);
+        border: 1px solid var(--line);
+        border-radius: 28px;
+        box-shadow: 0 24px 60px rgba(23,24,18,.12);
+      }
+
+      .calculator {
+        min-width: 0;
+        padding: 16px;
+        background: var(--calc);
+        border: 0;
+      }
+
+      .display {
+        min-height: 148px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        padding: 18px 20px 14px;
+        border: 1px solid rgba(255,255,255,.06);
+        border-radius: 22px;
+        background: var(--display);
+        color: var(--key-text);
+      }
+
+      .display-top {
+        min-height: 24px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+      }
+
+      .mode {
+        color: var(--key-dim);
+        font: 600 12px "IBM Plex Mono", monospace;
+        letter-spacing: .18em;
+        text-transform: uppercase;
+      }
+
+      .memory {
+        color: var(--accent);
+        font: 500 12px "IBM Plex Mono", monospace;
+      }
+
+      .expression {
+        min-height: 28px;
+        color: var(--key-dim);
+        font: 400 15px "IBM Plex Mono", monospace;
+        text-align: right;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .result {
+        font: 500 clamp(2rem, 5vw, 3.25rem)/1 "IBM Plex Mono", monospace;
+        text-align: right;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .keypad {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 8px;
+        margin-top: 12px;
+      }
+
+      .key {
+        min-height: 62px;
+        border-radius: 15px;
+        background: var(--num);
+        color: var(--key-text);
+        font: 600 17px "IBM Plex Mono", monospace;
+        transition: transform 90ms ease, background 120ms ease, filter 120ms ease;
+      }
+
+      .key:hover { background: #34352d; }
+      .key:active { transform: translateY(1px) scale(.98); filter: brightness(1.12); }
+      .key.function { background: var(--func); color: var(--key-dim); }
+      .key.operator { background: var(--op); color: #ffb4a0; }
+      .key.equals {
+        background: var(--accent);
+        color: white;
+        font-size: 22px;
+      }
+      .key.clear { color: #ff9b7f; }
+
+      .history {
+        height: min(700px, calc(100dvh - 44px));
+        min-height: 520px;
+        display: flex;
+        flex-direction: column;
+        padding: 20px;
+      }
+
+      .history-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding-bottom: 14px;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .history h2 {
+        margin: 0;
+        font-size: 14px;
+        letter-spacing: .18em;
+        text-transform: uppercase;
+      }
+
+      .clear-history {
+        background: transparent;
+        color: var(--muted);
+        font: 600 12px "IBM Plex Mono", monospace;
+      }
+
+      .history-list {
+        flex: 1;
+        overflow: auto;
+      }
+
+      .history-empty {
+        height: 100%;
+        display: grid;
+        place-items: center;
+        color: var(--muted);
+        text-align: center;
+        font-size: 13px;
+      }
+
+      .history-item {
+        width: 100%;
+        display: block;
+        padding: 14px 4px;
+        border-bottom: 1px solid var(--line);
+        background: transparent;
+        color: var(--ink);
+        text-align: right;
+      }
+
+      .history-item:hover { background: #ede9dd; }
+
+      .history-expression {
+        color: var(--muted);
+        font: 400 12px "IBM Plex Mono", monospace;
+      }
+
+      .history-result {
+        margin-top: 4px;
+        font: 600 17px "IBM Plex Mono", monospace;
+      }
+
+      @media (max-width: 900px) {
+        .shell { place-items: start center; }
+        .workspace { grid-template-columns: 1fr; }
+        .history {
+          height: auto;
+          min-height: 180px;
+          max-height: 280px;
+        }
+        .history-list { max-height: 220px; }
+      }
+
+      @media (max-width: 560px) {
+        .shell { padding: 0; }
+        .workspace { width: 100%; }
+        .calculator {
+          min-height: 100dvh;
+          border-radius: 0;
+          padding: 10px;
+          display: flex;
+          flex-direction: column;
+        }
+        .display {
+          min-height: 28dvh;
+          border-radius: 18px;
+        }
+        .keypad {
+          flex: 1;
+          grid-template-rows: repeat(5, minmax(48px, 1fr));
+          gap: 6px;
+          margin-top: 8px;
+        }
+        .key { min-height: 48px; border-radius: 12px; }
+        .history {
+          border-radius: 24px 24px 0 0;
+          min-height: 180px;
+          margin-top: -14px;
+          position: relative;
+          z-index: 2;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="shell">
+      <div class="workspace">
+        <section class="card calculator" aria-label="Scientific calculator">
+          <div class="display" aria-live="polite">
+            <div class="display-top">
+              <span class="mode" id="mode">DEG</span>
+              <span class="memory" id="memory"></span>
+            </div>
+            <div class="expression" id="expression">Ready</div>
+            <div class="result" id="result">0</div>
+          </div>
+          <div class="keypad" id="keypad"></div>
+        </section>
+
+        <aside class="card history" aria-label="Calculation history">
+          <div class="history-header">
+            <h2>History</h2>
+            <button class="clear-history" id="clearHistory" type="button">CLEAR</button>
+          </div>
+          <div class="history-list" id="historyList">
+            <div class="history-empty">No calculations yet</div>
+          </div>
+        </aside>
+      </div>
+    </main>
+
+    <script>
+      const resultEl = document.getElementById("result");
+      const expressionEl = document.getElementById("expression");
+      const memoryEl = document.getElementById("memory");
+      const modeEl = document.getElementById("mode");
+      const keypad = document.getElementById("keypad");
+      const historyList = document.getElementById("historyList");
+
+      let expression = "";
+      let justEvaluated = false;
+      let angleMode = "DEG";
+      let memory = 0;
+      let history = [];
+
+      const keys = [
+        ["2nd", "function"], ["sin", "function"], ["cos", "function"], ["tan", "function"], ["C", "clear"],
+        ["x²", "function"], ["√", "function"], ["(", "function"], [")", "function"], ["÷", "operator"],
+        ["7", "number"], ["8", "number"], ["9", "number"], ["%", "function"], ["×", "operator"],
+        ["4", "number"], ["5", "number"], ["6", "number"], ["π", "function"], ["−", "operator"],
+        ["1", "number"], ["2", "number"], ["3", "number"], ["e", "function"], ["+", "operator"],
+        ["±", "function"], ["0", "number"], [".", "number"], ["⌫", "function"], ["=", "equals"]
+      ];
+
+      keys.forEach(([label, type]) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = `key ${type === "number" ? "" : type}`;
+        button.textContent = label;
+        button.dataset.value = label;
+        button.addEventListener("click", () => handleKey(label));
+        keypad.appendChild(button);
+      });
+
+      function formatNumber(value) {
+        if (!Number.isFinite(value)) return "Error";
+        if (Object.is(value, -0)) value = 0;
+        if (Math.abs(value) >= 1e12 || (Math.abs(value) > 0 && Math.abs(value) < 1e-9)) {
+          return value.toExponential(8).replace(/\.?0+e/, "e");
+        }
+        return Number.parseFloat(value.toPrecision(12)).toString();
+      }
+
+      function toDisplayExpression(value) {
+        return value
+          .replaceAll("*", " × ")
+          .replaceAll("/", " ÷ ")
+          .replaceAll("-", " − ")
+          .replaceAll("Math.", "");
+      }
+
+      function updateDisplay(preview = "") {
+        expressionEl.textContent = expression ? toDisplayExpression(expression) : "Ready";
+        resultEl.textContent = preview || (expression || "0");
+      }
+
+      function factorial(n) {
+        n = Math.floor(n);
+        if (n < 0 || n > 170) throw new Error("Invalid factorial");
+        let result = 1;
+        for (let i = 2; i <= n; i++) result *= i;
+        return result;
+      }
+
+      function prepareExpression(source) {
+        return source
+          .replace(/×/g, "*")
+          .replace(/÷/g, "/")
+          .replace(/−/g, "-")
+          .replace(/π/g, "pi")
+          .replace(/²/g, "**2")
+          .replace(/√\(([^()]*)\)/g, "sqrt($1)")
+          .replace(/√(\d+(?:\.\d+)?)?/g, "sqrt($1)")
+          .replace(/\be\b/g, "e")
+          .replace(/(\d|\))%/g, "($1/100)")
+          .replace(/%/g, "/100")
+          .replace(/sin\(([^()]*)\)/g, angleMode === "DEG" ? "sinD($1)" : "sin($1)")
+          .replace(/cos\(([^()]*)\)/g, angleMode === "DEG" ? "cosD($1)" : "cos($1)")
+          .replace(/tan\(([^()]*)\)/g, angleMode === "DEG" ? "tanD($1)" : "tan($1)")
+          .replace(/\^/g, "**");
+      }
+
+      function evaluateExpression(source) {
+        const prepared = prepareExpression(source);
+        if (!prepared.trim()) return 0;
+        const pi = Math.PI;
+        const e = Math.E;
+        const sin = Math.sin;
+        const cos = Math.cos;
+        const tan = Math.tan;
+        const sqrt = Math.sqrt;
+        const log = Math.log10;
+        const ln = Math.log;
+        const abs = Math.abs;
+        const sinD = value => Math.sin(value * Math.PI / 180);
+        const cosD = value => Math.cos(value * Math.PI / 180);
+        const tanD = value => Math.tan(value * Math.PI / 180);
+
+        if (!/^[0-9+\-*/().,%a-zA-Z\s]*$/.test(prepared)) {
+          throw new Error("Invalid expression");
+        }
+
+        return Function(
+          "pi","e","sin","cos","tan","sqrt","log","ln","abs","factorial","sinD","cosD","tanD",
+          `"use strict"; return (${prepared})`
+        )(pi,e,sin,cos,tan,sqrt,log,ln,abs,factorial,sinD,cosD,tanD);
+      }
+
+      function handleKey(label) {
+        if (label === "C") {
+          expression = "";
+          justEvaluated = false;
+          updateDisplay("0");
+          return;
+        }
+
+        if (label === "⌫") {
+          if (justEvaluated) {
+            expression = "";
+            justEvaluated = false;
+          } else {
+            expression = expression.slice(0, -1);
+          }
+          updateDisplay(expression ? undefined : "0");
+          return;
+        }
+
+        if (label === "±") {
+          if (!expression) return;
+          expression = `-(${expression})`;
+          justEvaluated = false;
+          updateDisplay();
+          return;
+        }
+
+        if (label === "=") {
+          calculate();
+          return;
+        }
+
+        if (label === "2nd") {
+          angleMode = angleMode === "DEG" ? "RAD" : "DEG";
+          modeEl.textContent = angleMode;
+          return;
+        }
+
+        if (label === "MC") {
+          memory = 0;
+          memoryEl.textContent = "";
+          return;
+        }
+
+        const functions = {
+          "sin": "sin(",
+          "cos": "cos(",
+          "tan": "tan(",
+          "√": "√(",
+          "x²": "^2",
+          "π": "π",
+          "e": "e"
+        };
+
+        if (justEvaluated && !["+","−","×","÷","^","%"].includes(label)) {
+          expression = "";
+          justEvaluated = false;
+        }
+
+        expression += functions[label] ?? label;
+        justEvaluated = false;
+        updateDisplay();
+      }
+
+      function calculate() {
+        if (!expression) return;
+        try {
+          const value = evaluateExpression(expression);
+          const formatted = formatNumber(value);
+          if (formatted === "Error") throw new Error("Math error");
+          history.unshift({ expression: toDisplayExpression(expression), result: formatted });
+          history = history.slice(0, 50);
+          expression = String(value);
+          justEvaluated = true;
+          expressionEl.textContent = toDisplayExpression(history[0].expression);
+          resultEl.textContent = formatted;
+          renderHistory();
+        } catch (error) {
+          expression = "";
+          justEvaluated = true;
+          expressionEl.textContent = "Calculation error";
+          resultEl.textContent = "Error";
+        }
+      }
+
+      function renderHistory() {
+        if (!history.length) {
+          historyList.innerHTML = '<div class="history-empty">No calculations yet</div>';
+          return;
+        }
+        historyList.innerHTML = "";
+        history.forEach((item) => {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "history-item";
+          button.innerHTML = `<div class="history-expression"></div><div class="history-result"></div>`;
+          button.querySelector(".history-expression").textContent = item.expression;
+          button.querySelector(".history-result").textContent = `= ${item.result}`;
+          button.addEventListener("click", () => {
+            expression = item.result;
+            justEvaluated = true;
+            updateDisplay(item.result);
+          });
+          historyList.appendChild(button);
+        });
+      }
+
+      document.getElementById("clearHistory").addEventListener("click", () => {
+        history = [];
+        renderHistory();
+      });
+
+      document.addEventListener("keydown", (event) => {
+        if (/^[0-9.]$/.test(event.key)) handleKey(event.key);
+        else if (event.key === "+") handleKey("+");
+        else if (event.key === "-") handleKey("−");
+        else if (event.key === "*") handleKey("×");
+        else if (event.key === "/") handleKey("÷");
+        else if (event.key === "(") handleKey("(");
+        else if (event.key === ")") handleKey(")");
+        else if (event.key === "Enter" || event.key === "=") calculate();
+        else if (event.key === "Backspace") handleKey("⌫");
+        else if (event.key === "Escape") handleKey("C");
+      });
+
+      updateDisplay("0");
+    </script>
+  </body>
+</html>
